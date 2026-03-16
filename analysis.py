@@ -14,14 +14,8 @@ Reads Sports2D output (MOT + TRC) and produces:
  10. Summary Dashboard
 """
 
-import sys, os, subprocess
+import sys, os, json
 
-# == Auto-switch to Python 3.11 ==
-PYTHON311 = r"C:\Users\mmmah\AppData\Local\Programs\Python\Python311\python.exe"
-if os.path.exists(PYTHON311) and os.path.normcase(sys.executable) != os.path.normcase(PYTHON311):
-    print("[INFO] Switching to Python 3.11...")
-    result = subprocess.run([PYTHON311] + sys.argv)
-    sys.exit(result.returncode)
 
 import glob
 import numpy as np
@@ -33,14 +27,34 @@ import matplotlib.gridspec as gridspec
 from pathlib import Path
 
 # ── Paths ───────────────────────────────────────────────────
-RESULTS_DIR = Path("results")
-PLOTS_DIR   = RESULTS_DIR / "kinematic_plots"
-SUMMARY_DIR = RESULTS_DIR / "summary_dashboard"
+RESULTS_DIR  = Path("results")
+PLOTS_DIR    = RESULTS_DIR / "kinematic_plots"
+SUMMARY_DIR  = RESULTS_DIR / "summary_dashboard"
+SCREENSHOT_DIR = RESULTS_DIR / "screenshots"
 
 PLOTS_DIR.mkdir(parents=True, exist_ok=True)
 SUMMARY_DIR.mkdir(parents=True, exist_ok=True)
+SCREENSHOT_DIR.mkdir(parents=True, exist_ok=True)
 
 COLORS = plt.cm.tab10.colors
+
+# ── Ball Calibration ────────────────────────────────────────
+def load_ball_calibration():
+    """Load ball-based calibration if available, else return defaults."""
+    calib_file = RESULTS_DIR / "ball_calibration.json"
+    defaults = {"chosen_ppm": 467.42, "inferred_person_height_m": 1.65,
+                "calibration_source": "Sports2D manual (default)"}
+    if calib_file.exists():
+        with open(calib_file) as f:
+            data = json.load(f)
+        print(f"  [Calib] Using: {data.get('calibration_source', 'unknown')}")
+        print(f"  [Calib] Scale: {data['chosen_ppm']:.2f} px/m  "
+              f"| Person height: {data['inferred_person_height_m']:.4f} m")
+        return data
+    print("  [Calib] ball_calibration.json not found — using Sports2D defaults.")
+    return defaults
+
+CALIB = load_ball_calibration()
 
 # ── Mathematical Equations (LaTeX) ──────────────────────────
 EQ_DISPLACEMENT = r"$\Delta \vec{r} = \vec{r}(t) - \vec{r}(t_0)$"
@@ -147,6 +161,81 @@ def load_trc():
     df = pd.DataFrame(rows)
     df.columns = range(len(df.columns))
     return df
+
+
+# ═══════════════════════════════════════════════════════════
+#  Sports2D Screenshot Extractor
+# ═══════════════════════════════════════════════════════════
+def extract_sports2d_screenshot():
+    """Copy the best Sports2D skeleton overlay frame to screenshots/."""
+    import shutil, glob as _glob
+    img_dirs = sorted(_glob.glob(str(RESULTS_DIR / "**" / "*_img"), recursive=True))
+    if not img_dirs:
+        print("  [!] No Sports2D image folder found.")
+        return None
+    img_dir = Path(img_dirs[0])
+    frames  = sorted(img_dir.glob("*.png"))
+    if not frames:
+        print("  [!] No frames in Sports2D image folder.")
+        return None
+    # Pick a mid-swing frame: ~60% through the video (kick contact)
+    mid_idx = int(len(frames) * 0.60)
+    src = frames[mid_idx]
+    dst = SCREENSHOT_DIR / "fig01_sports2d_skeleton.png"
+    shutil.copy(src, dst)
+    print(f"  Screenshot: {dst.name}  (frame {mid_idx}/{len(frames)-1})")
+    return dst
+
+
+# ═══════════════════════════════════════════════════════════
+#  PLOT 0: Position vs Time  (raw x, y — required by Task)
+# ═══════════════════════════════════════════════════════════
+def plot_position_vs_time(trc_df):
+    """
+    Plot raw x(t) and y(t) for key markers.
+    This is DISTINCT from displacement: it shows the absolute coordinate
+    trajectory, satisfying the 'Position vs Time' graph requirement.
+    """
+    if trc_df is None:
+        return
+    t = trc_df[1].values
+    key_markers = [
+        (0,  "Hip (center)"),
+        (2,  "Right Knee"),
+        (3,  "Right Ankle"),
+        (9,  "Left Ankle"),
+        (14, "Head"),
+    ]
+
+    fig, axes = plt.subplots(len(key_markers), 1,
+                             figsize=(14, 3.2 * len(key_markers)), sharex=True)
+    fig.suptitle("Position vs Time  [x(t) and y(t)]",
+                 fontsize=16, fontweight="bold")
+
+    EQ_POS = r"$\vec{r}(t) = x(t)\,\hat{i} + y(t)\,\hat{j}$"
+
+    for k, (m_idx, m_name) in enumerate(key_markers):
+        xi = 2 + m_idx * 3
+        yi = 3 + m_idx * 3
+        if yi >= len(trc_df.columns):
+            continue
+        x = trc_df[xi].values
+        y = trc_df[yi].values
+
+        axes[k].plot(t, x, color=COLORS[0], lw=1.8, label=f"x(t) — horizontal")
+        axes[k].plot(t, y, color=COLORS[1], lw=1.8, label=f"y(t) — vertical")
+        axes[k].set_ylabel("Position (m)", fontsize=9)
+        axes[k].set_title(f"{m_name}", fontsize=10, fontweight="bold")
+        axes[k].grid(True, alpha=0.3)
+        axes[k].legend(fontsize=8, loc="upper left")
+
+    add_equation_box(axes[0], EQ_POS, "upper right")
+    axes[-1].set_xlabel("Time (s)", fontsize=10)
+    plt.tight_layout()
+    out = PLOTS_DIR / "00_position_vs_time.png"
+    plt.savefig(out, dpi=150, bbox_inches="tight")
+    plt.close()
+    print(f"  Saved: {out}")
 
 
 # ═══════════════════════════════════════════════════════════
@@ -1118,6 +1207,9 @@ def main():
     print("  Biomechanics Task 1 - Kinematic Motion Analysis")
     print("  Quantitative Computation + Motion Type Identification")
     print("=" * 70)
+    print(f"  Calibration: {CALIB.get('calibration_source', 'unknown')}")
+    print(f"  Person height: {CALIB.get('inferred_person_height_m', 1.65):.4f} m")
+    print("=" * 70)
 
     angle_df, time_col = load_angles()
     trc_df = load_trc()
@@ -1129,73 +1221,85 @@ def main():
     print(f"\n  Angle data: {'OK' if angle_df is not None else 'not found'}")
     print(f"  TRC  data : {'OK' if trc_df is not None else 'not found'}")
 
-    total = 11
-    step = 1
+    total = 13
+    step  = 1
 
-    # 1. Linear Displacement
+    # 1. Sports2D Screenshot
+    print(f"\n[{step}/{total}] Extracting Sports2D skeleton screenshot...")
+    extract_sports2d_screenshot()
+    step += 1
+
+    # 2. Position vs Time  ← NEW (required by task)
     if trc_df is not None:
-        print(f"\n[{step}/{total}] Linear Displacement...")
+        print(f"[{step}/{total}] Position vs Time...")
+        plot_position_vs_time(trc_df)
+        step += 1
+
+    # 3. Linear Displacement
+    if trc_df is not None:
+        print(f"[{step}/{total}] Linear Displacement...")
         plot_linear_displacement(trc_df)
         step += 1
 
-    # 2. Linear Velocity
+    # 4. Linear Velocity
     if trc_df is not None:
         print(f"[{step}/{total}] Linear Velocity...")
         plot_linear_velocity(trc_df)
         step += 1
 
-    # 3. Linear Acceleration
+    # 5. Linear Acceleration
     if trc_df is not None:
         print(f"[{step}/{total}] Linear Acceleration...")
         plot_linear_acceleration(trc_df)
         step += 1
 
-    # 4. Angular Displacement
+    # 6. Angular Displacement
     if angle_df is not None:
         print(f"[{step}/{total}] Angular Displacement...")
         plot_angular_displacement(angle_df, time_col)
         step += 1
 
-    # 5. Angular Velocity
+    # 7. Angular Velocity
     if angle_df is not None:
         print(f"[{step}/{total}] Angular Velocity...")
         plot_angular_velocity(angle_df, time_col)
         step += 1
 
-    # 6. Angular Acceleration
+    # 8. Angular Acceleration
     if angle_df is not None:
         print(f"[{step}/{total}] Angular Acceleration...")
         plot_angular_acceleration(angle_df, time_col)
         step += 1
 
-    # 7. Segment Trajectory
+    # 9. Segment Trajectory (stick figure)
     if trc_df is not None:
         print(f"[{step}/{total}] Segment Trajectory...")
         plot_segment_trajectory(trc_df)
         step += 1
 
-    # 8. Global Motion Type Report
+    # 10. Global Motion Type Report
     print(f"[{step}/{total}] Motion Type Identification (global)...")
     motion_types = plot_motion_type_report(trc_df, angle_df, time_col)
     step += 1
 
-    # 9. Per-Joint Motion Classification  ← NEW
+    # 11. Per-Joint Motion Classification
     print(f"[{step}/{total}] Per-Joint Motion Classification...")
     plot_per_joint_motion_classification(trc_df, angle_df, time_col)
     step += 1
 
-    # 10. Quantitative Report
+    # 12. Quantitative Report (CSV)
     print(f"[{step}/{total}] Quantitative Report...")
     generate_quantitative_report(trc_df, angle_df, time_col, motion_types)
     step += 1
 
-    # 11. Summary Dashboard
+    # 13. Summary Dashboard
     print(f"[{step}/{total}] Summary Dashboard...")
     if angle_df is not None:
         plot_dashboard(angle_df, time_col, trc_df)
 
-    print(f"\n  [OK] All plots saved to: {PLOTS_DIR.resolve()}")
-    print(f"  [OK] Reports saved to:   {SUMMARY_DIR.resolve()}")
+    print(f"\n  [OK] Plots saved to      : {PLOTS_DIR.resolve()}")
+    print(f"  [OK] Screenshots saved to: {SCREENSHOT_DIR.resolve()}")
+    print(f"  [OK] Reports saved to    : {SUMMARY_DIR.resolve()}")
     print("  Done!")
 
 

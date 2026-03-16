@@ -1,0 +1,148 @@
+\documentclass[journal,10pt,twocolumn]{IEEEtran}
+
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+
+\begin{document}
+
+\title{Kinematic Motion Analysis of a Soccer Instep Kick}
+\author{Team 12 \\ SBE Cairo University Biomechanics - Task 1}
+\maketitle
+
+\begin{abstract}
+This report presents a thorough 2D kinematic analysis of a soccer instep kick from a side-view perspective using automated markerless pose estimation. The analysis successfully identifies body segments, extracts precise kinematic parameters (position, velocity, acceleration), and classifies different motion types across joints. Calibrated via a novel ball-based approach using a standard FIFA soccer ball, the tracking methodology proves robust. Key metrics regarding linear and angular kinematics are visually mapped, conforming to core biomechanical framework concepts.
+\end{abstract}
+
+\section{Introduction: Movement Description}
+The analyzed movement involves the dynamic motion of a soccer instep kick, extracted from a 1.37-second sports video recorded at 30 FPS. The side-view perspective was intentionally chosen to minimize perspective projection errors. The objective of this analysis is to evaluate the kinematic chain spanning the entire body, with focused attention on the lower-limb segments (thigh, shank, and foot), classifying the types of motion driving the kick execution.
+
+\section{Methodology}
+
+\subsection{Software and Calibration}
+Tracking was performed using \textbf{Sports2D} (OpenCV/MediaPipe) with the HALPE\_26 skeleton model. Kinematic data was smoothed via a 4th-order Butterworth low-pass filter (6.0 Hz cutoff). 
+
+Rather than relying on estimated subject height, an automated object-based calibration was developed. Utilizing the Hough Circle Transform with HSV color masking, the scripts detected the FIFA Size-5 soccer ball ($22.0$ cm diameter). This determined the scene scale factor to be $463.64$ px/m (yielding an inferred person height of $1.66$ m), providing high precision for displacement computations.
+
+\subsection{Mathematical Framework}
+Central finite differentiation was utilized to approximate instantaneous derivatives from discrete positional inputs:
+
+\textbf{Linear Kinematics:}
+\begin{align}
+    \text{Displacement:} \quad &\Delta \vec{r} = \vec{r}(t) - \vec{r}(t_0) \\
+    \text{Velocity:} \quad &\vec{v} = \frac{d\vec{r}}{dt} \approx \frac{\vec{r}_{i+1} - \vec{r}_{i-1}}{t_{i+1} - t_{i-1}} \\
+    \text{Acceleration:} \quad &\vec{a} = \frac{d\vec{v}}{dt} \approx \frac{\vec{v}_{i+1} - \vec{v}_{i-1}}{t_{i+1} - t_{i-1}}
+\end{align}
+
+\textbf{Angular Kinematics:}
+\begin{align}
+    \text{Displacement:} \quad &\Delta\theta = \theta(t) - \theta(t_0) \\
+    \text{Velocity:} \quad &\omega = \frac{d\theta}{dt} \approx \frac{\theta_{i+1} - \theta_{i-1}}{t_{i+1} - t_{i-1}} \\
+    \text{Acceleration:} \quad &\alpha = \frac{d\omega}{dt} \approx \frac{\omega_{i+1} - \omega_{i-1}}{t_{i+1} - t_{i-1}}
+\end{align}
+
+\section{Results}
+
+\subsection{Graphical Representation}
+The kinematic parameters of the lower limbs and hip were evaluated over the course of the kick. 
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{results/screenshots/fig01_sports2d_skeleton.png}
+    \caption{Skeleton overlay from Sports2D tracking identifying segments during the kick.}
+    \label{fig:tracking}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{results/kinematic_plots/00_position_vs_time.png}
+    \caption{Position vs Time ($x(t)$ and $y(t)$) for selected key joints.}
+    \label{fig:pos}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{results/kinematic_plots/02_linear_velocity.png}
+    \caption{Linear velocity over time, demonstrating peak resultant velocity in the right ankle prior to ball impact.}
+    \label{fig:vel}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{results/kinematic_plots/04_angular_displacement.png}
+    \caption{Angular displacement ($\Delta\theta$) vs time showing dynamic range of motion.}
+    \label{fig:ang_disp}
+\end{figure}
+
+\subsection{Quantitative Kinematic Data}
+Numerical analysis reveals the extreme dynamic nature of the kicking motion. Key performance indicators from the tracking sequence are summarized in Table \ref{tab:quant_data}. The right foot (kicking limb) demonstrates a massive acceleration sequence transferring energy distally.
+
+\begin{table}[htbp]
+\centering
+\caption{Peak Kinematic Values During the Kick}
+\label{tab:quant_data}
+\begin{tabularx}{\linewidth}{@{} l X r @{}}
+\toprule
+\textbf{Segment / Joint} & \textbf{Kinematic Metric} & \textbf{Peak Value} \\
+\midrule
+\textbf{Right Ankle} & Max Linear Velocity & $6.97$ m/s \\
+\textbf{Right Ankle} & Max Linear Acceleration & $46.51$ m/s$^2$ \\
+\textbf{Right Ankle} & Max Angular Velocity & $985.3$ deg/s \\
+\textbf{Right Knee} & Max Angular Velocity & $817.0$ deg/s \\
+\textbf{Right Knee} & Max Angular Acceleration & $5471.8$ deg/s$^2$ \\
+\textbf{Hip (Center)} & Max Linear Velocity & $2.97$ m/s \\
+\textbf{Left Ankle (Support)} & Max Linear Velocity & $5.97$ m/s \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Motion Type Identification}
+Figure \ref{fig:motion_class} clearly maps the primary motion types for each tracked joint throughout the kick. A detailed breakdown yields:
+\begin{itemize}
+    \item \textbf{Curvilinear Motion}: The distal joints of the support leg and the kicking foot exhibit clear curvilinear paths.
+    \item \textbf{Angular Motion}: The lower limbs undergo extreme angular changes, specifically the right knee extending rapidly.
+    \item \textbf{Circular/Rotational}: The hip acts as the pivotal axis.
+    \item \textbf{Combined Motion}: The right thigh and shank experience both translation and rotation, functioning in general plane motion.
+\end{itemize}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{results/kinematic_plots/09_per_joint_motion_classification.png}
+    \caption{Classification Matrix for per-joint motion types.}
+    \label{fig:motion_class}
+\end{figure}
+
+\section{Kinematic Interpretation}
+
+% -------------------------------------------------------------------------
+% [BONUS SPOT] STUDENT TO WRITE BIOMECHANICAL INTERPRETATION HERE
+% -------------------------------------------------------------------------
+\textcolor{blue}{\textit{[Bonus Section: Ensure you interpret the results here based on lecture concepts and explicitly link it to a scientific study to claim the bonus score]}}
+
+\vspace{0.5cm}
+
+\textbf{Example Outline for Bonus Interpretation:}
+\begin{itemize}
+    \item \textbf{Link to Lecture 2 Concepts:} Discuss the proximal-to-distal sequencing pattern seen in the velocity graphs (e.g., thigh deceleration allowing maximum shank angular acceleration before impact).
+    \item \textbf{Proposed Innovation:} Mention how this data can be utilized to create an AI-powered coaching tool or training application to diagnose power leaks for amateur players.
+    \item \textbf{Scientific Support:} Provide a biomechanical citation (e.g., referencing how rapid knee extension is the primary determinant of high ball velocity).
+\end{itemize}
+
+% -------------------------------------------------------------------------
+
+\section{Conclusion}
+This analysis effectively extracted the entire 2D kinematic profile of a soccer instep kick from standard video footage. Through a robust ball-based calibration parameter and accurate continuous computation (position, velocity, and acceleration mapping), we were able to quantify displacement, classify individual segmental motion types, and document the extreme dynamic velocities inherent in the striking mechanism.
+
+\begin{thebibliography}{00}
+
+% -------------------------------------------------------------------------
+% [BONUS SPOT] STUDENT TO ADD THE ACTUAL CITATION HERE
+% -------------------------------------------------------------------------
+\bibitem{b1} \textcolor{blue}{[Placeholder for Scientific Citation] Example: E. Kellis and A. Katis, ``Biomechanical characteristics and determinants of instep soccer kick,'' \textit{Journal of Sports Science \& Medicine}, vol. 6, no. 2, pp. 154-165, 2007.}
+
+\end{thebibliography}
+
+\end{document}

@@ -14,6 +14,7 @@ __pycache__/
 
 # ── Sports2D binary outputs ────────────────────────────────
 results/**/*.c3d
+results
 
 # ── OS & editor files ──────────────────────────────────────
 .DS_Store

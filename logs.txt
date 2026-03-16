@@ -1,0 +1,18 @@
+
+
+---------------------------------------------------------------------
+Processing demo.mp4
+On Monday 16. March 2026, 12:10:14
+---------------------------------------------------------------------
+
+Estimating pose...
+Using HALPE_26 model (body and feet) for pose estimation in balanced mode.
+
+No valid CUDA installation found: using OpenVINO backend with CPU.
+Persons detection is run every 4 frames (pose estimation is run at every frame). Tracking is done with sports2d.
+All persons are analyzed. Person ordering method is on_click.
+keypoint_likelihood_threshold=0.3, average_likelihood_threshold=0.5, keypoint_number_threshold=0.3
+Skipping right wrist angle computation because at least one of the following keypoints is not provided by the pose estimation model: ['RElbow', 'RWrist', 'RIndex'].
+Skipping left wrist angle computation because at least one of the following keypoints is not provided by the pose estimation model: ['LElbow', 'LIndex', 'LWrist'].
+
+Processing video stream...
